@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TugasKu — Pengelola Tugas Kuliah</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            calm: {
+              50: '#f0f7ff',
+              100: '#e0effe',
+              200: '#bae0fd',
+              300: '#7cc8fb',
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .theme-transition {
+      transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease;
+    }
+    /* Custom scrollbar lembut */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 9999px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#eff6fc] text-slate-800 dark:bg-[#0b1324] dark:text-slate-100 antialiased">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-[#132038] border border-sky-100 dark:border-slate-700/80 p-6 shadow-xl theme-transition">
+      <div class="flex items-start gap-3">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
+          <i data-lucide="trash-2" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-semibold text-slate-900 dark:text-slate-100">Hapus Tugas Ini?</h3>
+          <p id="delete-modal-desc" class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Data tugas yang dihapus tidak dapat dikembalikan.
+          </p>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2.5">
+        <button id="cancel-delete-btn" type="button" class="rounded-xl px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition">
+          Batal
+        </button>
+        <button id="confirm-delete-btn" type="button" class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700 shadow-sm transition">
+          Ya, Hapus
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header / Navbar -->
+  <header class="sticky top-0 z-30 border-b border-sky-200/70 dark:border-slate-800 bg-white/85 dark:bg-[#0f1a2e]/85 backdrop-blur-md theme-transition">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white shadow-sm shadow-sky-500/20">
+          <i data-lucide="book-open-check" class="h-5 w-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900 dark:text-white leading-tight">TugasKu</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Catatan Tugas &amp; Deadline Kuliah</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="export-btn" type="button" title="Unduh cadangan data (JSON)" class="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/70 dark:bg-slate-800/70 px-3 py-2 text-xs font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="download" class="h-3.5 w-3.5"></i>
+          <span>Backup</span>
+        </button>
+
+        <label for="import-input" title="Pulihkan data dari file JSON" class="hidden sm:inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/70 dark:bg-slate-800/70 px-3 py-2 text-xs font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-slate-800 transition">
+          <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+          <span>Restore</span>
+        </label>
+        <input id="import-input" type="file" accept=".json,application/json" class="hidden" />
+
+        <button id="notif-btn" type="button" title="Aktifkan peringatan notifikasi device untuk deadline H-1" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/70 dark:bg-slate-800/70 px-3 py-2 text-xs font-medium text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-slate-800 transition">
+          <i id="notif-icon" data-lucide="bell" class="h-3.5 w-3.5"></i>
+          <span id="notif-label" class="hidden sm:inline">Ingatkan H-1</span>
+        </button>
+
+        <button id="theme-toggle" type="button" aria-label="Ganti tema gelap atau terang" class="inline-flex items-center gap-2 rounded-xl border border-sky-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-slate-700 shadow-sm transition">
+          <i id="theme-icon-sun" data-lucide="sun" class="h-4 w-4 text-amber-500 hidden"></i>
+          <i id="theme-icon-moon" data-lucide="moon" class="h-4 w-4 text-sky-500"></i>
+          <span id="theme-label">Mode Gelap</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 space-y-6">
+
+    <!-- Ringkasan Statistik -->
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+      <div class="rounded-2xl border border-sky-100 dark:border-slate-800 bg-white dark:bg-[#132038] p-4 shadow-sm theme-transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Tugas</span>
+          <span class="rounded-lg bg-sky-100 dark:bg-sky-950/60 p-1.5 text-sky-600 dark:text-sky-400">
+            <i data-lucide="layers" class="h-4 w-4"></i>
+          </span>
+        </div>
+        <p id="stat-total" class="mt-2 text-2xl font-bold text-slate-900 dark:text-white">0</p>
+      </div>
+
+      <div class="rounded-2xl border border-sky-100 dark:border-slate-800 bg-white dark:bg-[#132038] p-4 shadow-sm theme-transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Belum Selesai</span>
+          <span class="rounded-lg bg-blue-100 dark:bg-blue-950/60 p-1.5 text-blue-600 dark:text-blue-400">
+            <i data-lucide="clock" class="h-4 w-4"></i>
+          </span>
+        </div>
+        <p id="stat-pending" class="mt-2 text-2xl font-bold text-blue-600 dark:text-blue-400">0</p>
+      </div>
+
+      <div class="rounded-2xl border border-sky-100 dark:border-slate-800 bg-white dark:bg-[#132038] p-4 shadow-sm theme-transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Mendesak (&le;3 Hari)</span>
+          <span class="rounded-lg bg-amber-100 dark:bg-amber-950/60 p-1.5 text-amber-600 dark:text-amber-400">
+            <i data-lucide="alert-circle" class="h-4 w-4"></i>
+          </span>
+        </div>
+        <p id="stat-urgent" class="mt-2 text-2xl font-bold text-amber-600 dark:text-amber-400">0</p>
+      </div>
+
+      <div class="rounded-2xl border border-sky-100 dark:border-slate-800 bg-white dark:bg-[#132038] p-4 shadow-sm theme-transition">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Selesai</span>
+          <span class="rounded-lg bg-emerald-100 dark:bg-emerald-950/60 p-1.5 text-emerald-600 dark:text-emerald-400">
+            <i data-lucide="check-circle-2" class="h-4 w-4"></i>
+          </span>
+        </div>
+        <p id="stat-done" class="mt-2 text-2xl font-bold text-emerald-600 dark:text-emerald-400">0</p>
+      </div>
+    </section>
+
+    <!-- Banner Peringatan Deadline H-1 -->
+    <section id="h1-banner" class="hidden rounded-2xl border border-amber-300/80 dark:border-amber-700/60 bg-amber-50/90 dark:bg-amber-950/30 p-4 shadow-sm theme-transition">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="flex items-start gap-3">
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-300">
+            <i data-lucide="bell-ring" class="h-5 w-5"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-semibold text-amber-900 dark:text-amber-200">Peringatan Deadline H-1 (&le; 24 Jam)</h3>
+            <p id="h1-banner-text" class="mt-0.5 text-xs text-amber-800 dark:text-amber-300/90 leading-relaxed"></p>
+          </div>
+        </div>
+        <button id="h1-enable-notif-btn" type="button" class="shrink-0 self-start sm:self-center rounded-xl bg-amber-600 hover:bg-amber-700 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition">
+          Aktifkan Notifikasi Device
+        </button>
+      </div>
+    </section>
+
+    <!-- Form Tambah / Edit Tugas -->
+    <section class="rounded-2xl border border-sky-100 dark:border-slate-800 bg-white dark:bg-[#132038] p-5 sm:p-6 shadow-sm theme-transition">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-100 dark:bg-sky-900/50 text-sky-600 dark:text-sky-300">
+            <i data-lucide="plus-circle" class="h-4 w-4"></i>
+          </span>
+          <h2 id="form-title" class="text-base font-semibold text-slate-900 dark:text-white">Tambah Tugas Baru</h2>
+        </div>
+        <span class="text-xs text-slate-400 dark:text-slate-500">Tersimpan otomatis di browser</span>
+      </div>
+
+      <form id="task-form" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <input type="hidden" id="task-id" />
+
+        <div>
+          <label for="task-name" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+            Nama Tugas <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="task-name"
+            type="text"
+            required
+            placeholder="Contoh: Makalah Arsitektur Komputer"
+            class="w-full rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/40 dark:bg-[#0b1324] px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 theme-transition"
+          />
+        </div>
+
+        <div>
+          <label for="lecturer-name" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+            Nama Dosen <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="lecturer-name"
+            type="text"
+            required
+            placeholder="Contoh: Dr. Budi Santoso, M.Kom."
+            class="w-full rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/40 dark:bg-[#0b1324] px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 theme-transition"
+          />
+        </div>
+
+        <div class="sm:col-span-2">
+          <label for="task-desc" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+            Deskripsi Tugas
+          </label>
+          <textarea
+            id="task-desc"
+            rows="2"
+            placeholder="Tuliskan detail tugas, format file, atau catatan penting..."
+            class="w-full rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/40 dark:bg-[#0b1324] px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 theme-transition"
+          ></textarea>
+        </div>
+
+        <div>
+          <label for="task-deadline" class="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1.5">
+            Deadline (Batas Waktu Pengumpulan) <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="task-deadline"
+            type="datetime-local"
+            required
+            class="w-full rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/40 dark:bg-[#0b1324] px-3.5 py-2.5 text-sm text-slate-800 dark:text-slate-100 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 theme-transition"
+          />
+        </div>
+
+        <div class="flex items-end gap-2.5">
+          <button
+            id="submit-btn"
+            type="submit"
+            class="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-500 hover:to-blue-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-sky-600/20 transition"
+          >
+            <i data-lucide="save" class="h-4 w-4"></i>
+            <span id="submit-btn-text">Simpan Tugas</span>
+          </button>
+          <button
+            id="cancel-edit-btn"
+            type="button"
+            class="hidden items-center justify-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            Batal
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Tabel Rincian Tugas -->
+    <section class="rounded-2xl border border-sky-100 dark:border-slate-800 bg-white dark:bg-[#132038] shadow-sm overflow-hidden theme-transition">
+      <!-- Toolbar Pencarian & Filter -->
+      <div class="border-b border-sky-100 dark:border-slate-800 p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="table-2" class="h-5 w-5 text-sky-600 dark:text-sky-400"></i>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">Tabel Rincian Tugas</h2>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 sm:items-center">
+          <div class="relative">
+            <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400"></i>
+            <input
+              id="search-input"
+              type="text"
+              placeholder="Cari tugas atau dosen..."
+              class="w-full sm:w-56 rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/40 dark:bg-[#0b1324] pl-9 pr-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:border-sky-500 focus:outline-none theme-transition"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <select id="filter-status" aria-label="Filter status tugas" class="rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/40 dark:bg-[#0b1324] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-sky-500 focus:outline-none theme-transition">
+              <option value="all">Semua Status</option>
+              <option value="pending">Belum Selesai</option>
+              <option value="urgent">Mendesak</option>
+              <option value="done">Selesai</option>
+            </select>
+
+            <select id="sort-order" aria-label="Urutkan deadline" class="rounded-xl border border-sky-200 dark:border-slate-700 bg-sky-50/40 dark:bg-[#0b1324] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 focus:border-sky-500 focus:outline-none theme-transition">
+              <option value="asc">Deadline Terdekat</option>
+              <option value="desc">Deadline Terjauh</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Wrapper Tabel Responsif -->
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-sky-100 dark:border-slate-800 bg-sky-50/70 dark:bg-[#0f1a2e] text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <th class="py-3.5 pl-5 pr-3 w-12 text-center">Status</th>
+              <th class="py-3.5 px-3 min-w-[200px]">Nama Tugas &amp; Deskripsi</th>
+              <th class="py-3.5 px-3 min-w-[150px]">Nama Dosen</th>
+              <th class="py-3.5 px-3 min-w-[180px]">Deadline</th>
+              <th class="py-3.5 pl-3 pr-5 text-right w-28">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="task-table-body" class="divide-y divide-sky-100/70 dark:divide-slate-800/80 text-sm">
+            <!-- Diisi dinamis oleh JS -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- State Kosong -->
+      <div id="empty-state" class="hidden py-12 px-4 text-center">
+        <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 mb-3">
+          <i data-lucide="clipboard-list" class="h-6 w-6"></i>
+        </div>
+        <p class="text-sm font-medium text-slate-700 dark:text-slate-200">Belum ada tugas yang cocok</p>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Tambahkan tugas baru lewat formulir di atas atau ubah filter pencarian.</p>
+      </div>
+    </section>
+
+    <!-- Footer Kecil -->
+    <footer class="pb-4 text-center text-xs text-slate-500 dark:text-slate-400">
+      <p>Data disimpan secara lokal di browser Anda (<code class="rounded bg-sky-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px]">localStorage</code>). Gunakan tombol Backup untuk menyimpan salinan data.</p>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'tugasku_database_v1';
+      const THEME_KEY = 'tugasku_theme_v1';
+      const NOTIF_KEY = 'tugasku_notif_enabled_v1';
+      const NOTIFIED_LOG_KEY = 'tugasku_notified_log_v1';
+
+      // Elemen DOM
+      const htmlEl = document.documentElement;
+      const themeToggleBtn = document.getElementById('theme-toggle');
+      const themeIconSun = document.getElementById('theme-icon-sun');
+      const themeIconMoon = document.getElementById('theme-icon-moon');
+      const themeLabel = document.getElementById('theme-label');
+
+      const taskForm = document.getElementById('task-form');
+      const formTitle = document.getElementById('form-title');
+      const taskIdInput = document.getElementById('task-id');
+      const taskNameInput = document.getElementById('task-name');
+      const lecturerNameInput = document.getElementById('lecturer-name');
+      const taskDescInput = document.getElementById('task-desc');
+      const taskDeadlineInput = document.getElementById('task-deadline');
+      const submitBtnText = document.getElementById('submit-btn-text');
+      const cancelEditBtn = document.getElementById('cancel-edit-btn');
+
+      const searchInput = document.getElementById('search-input');
+      const filterStatus = document.getElementById('filter-status');
+      const sortOrder = document.getElementById('sort-order');
+      const tableBody = document.getElementById('task-table-body');
+      const emptyState = document.getElementById('empty-state');
+
+      const statTotal = document.getElementById('stat-total');
+      const statPending = document.getElementById('stat-pending');
+      const statUrgent = document.getElementById('stat-urgent');
+      const statDone = document.getElementById('stat-done');
+
+      const deleteModal = document.getElementById('delete-modal');
+      const deleteModalDesc = document.getElementById('delete-modal-desc');
+      const cancelDeleteBtn = document.getElementById('cancel-delete-btn');
+      const confirmDeleteBtn = document.getElementById('confirm-delete-btn');
+
+      const exportBtn = document.getElementById('export-btn');
+      const importInput = document.getElementById('import-input');
+      const notifBtn = document.getElementById('notif-btn');
+      const notifLabel = document.getElementById('notif-label');
+      const h1Banner = document.getElementById('h1-banner');
+      const h1BannerText = document.getElementById('h1-banner-text');
+      const h1EnableNotifBtn = document.getElementById('h1-enable-notif-btn');
+
+      let tasks = [];
+      let pendingDeleteId = null;
+      let notifInterval = null;
+
+      // Helper Storage Aman (try/catch)
+      function readStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (err) {
+          return fallback;
+        }
+      }
+
+      function writeStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (err) {
+          showToast('Penyimpanan browser penuh atau diblokir.', 'error');
+          return false;
+        }
+      }
+
+      // Data contoh awal agar tabel langsung terlihat rapi saat pertama kali dibuka
+      function getInitialSampleTasks() {
+        const now = new Date();
+        const addDays = (days, hour, min) => {
+          const d = new Date(now.getTime() + days * 86400000);
+          d.setHours(hour, min, 0, 0);
+          const pad = (n) => String(n).padStart(2, '0');
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        };
+
+        return [
+          {
+            id: 'sample-1',
+            name: 'Laporan Praktikum Basis Data',
+            lecturer: 'Ibu Siti Rahmawati, M.T.',
+            description: 'Buat ERD, normalisasi hingga 3NF, dan ekspor skrip SQL dalam format PDF.',
+            deadline: addDays(2, 23, 59),
+            done: false
+          },
+          {
+            id: 'sample-2',
+            name: 'Makalah Arsitektur RISC vs CISC',
+            lecturer: 'Dr. Hendra Wijaya, M.Kom.',
+            description: 'Bandingkan efisiensi daya dan pipeline instruksi minimal 8 halaman.',
+            deadline: addDays(6, 17, 0),
+            done: false
+          },
+          {
+            id: 'sample-3',
+            name: 'Kuis Pemrograman Web Dasar',
+            lecturer: 'Bapak Andi Pratama, M.Cs.',
+            description: 'Selesaikan latihan HTML semantik dan CSS Flexbox di portal kampus.',
+            deadline: addDays(-1, 20, 0),
+            done: true
+          }
+        ];
+      }
+
+      // Tema Gelap / Terang
+      function applyTheme(theme) {
+        const isDark = theme === 'dark';
+        htmlEl.classList.toggle('dark', isDark);
+        if (isDark) {
+          themeIconSun.classList.remove('hidden');
+          themeIconMoon.classList.add('hidden');
+          themeLabel.textContent = 'Mode Terang';
+        } else {
+          themeIconSun.classList.add('hidden');
+          themeIconMoon.classList.remove('hidden');
+          themeLabel.textContent = 'Mode Gelap';
+        }
+      }
+
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem(THEME_KEY);
+        } catch (e) {}
+        if (saved === 'dark' || saved === 'light') {
+          applyTheme(saved);
+        } else {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          applyTheme(prefersDark ? 'dark' : 'light');
+        }
+      }
+
+      themeToggleBtn.addEventListener('click', () => {
+        const nextTheme = htmlEl.classList.contains('dark') ? 'light' : 'dark';
+        applyTheme(nextTheme);
+        try {
+          localStorage.setItem(THEME_KEY, nextTheme);
+        } catch (e) {}
+      });
+
+      // Toast Notification
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const colors = type === 'error'
+          ? 'bg-rose-600 text-white'
+          : 'bg-sky-700 dark:bg-sky-600 text-white';
+
+        toast.className = `pointer-events-auto flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium shadow-lg transition-all duration-300 ${colors}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          setTimeout(() => toast.remove(), 300);
+        }, 2600);
+      }
+
+      // Format Tanggal & Status Deadline
+      function formatDeadline(isoStr) {
+        if (!isoStr) return '-';
+        const date = new Date(isoStr);
+        if (isNaN(date.getTime())) return isoStr;
+        return new Intl.DateTimeFormat('id-ID', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        }).format(date);
+      }
+
+      function getDeadlineStatus(task) {
+        if (task.done) {
+          return {
+            label: 'Selesai',
+            badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
+            isUrgent: false
+          };
+        }
+        const now = new Date();
+        const due = new Date(task.deadline);
+        const diffMs = due.getTime() - now.getTime();
+        const diffHours = diffMs / (1000 * 60 * 60);
+        const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+        if (diffMs < 0) {
+          return {
+            label: 'Terlewat',
+            badgeClass: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300',
+            isUrgent: true
+          };
+        }
+        if (diffHours <= 24) {
+          return {
+            label: 'Hari ini',
+            badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+            isUrgent: true
+          };
+        }
+        if (diffDays <= 3) {
+          return {
+            label: `${diffDays} hari lagi`,
+            badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+            isUrgent: true
+          };
+        }
+        return {
+          label: `${diffDays} hari lagi`,
+          badgeClass: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300',
+          isUrgent: false
+        };
+      }
+
+      // Escape HTML untuk mencegah XSS
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str || '';
+        return div.innerHTML;
+      }
+
+      // Peringatan & Notifikasi Device H-1
+      function getH1Tasks() {
+        const nowMs = Date.now();
+        return tasks.filter(t => {
+          if (t.done || !t.deadline) return false;
+          const dueMs = new Date(t.deadline).getTime();
+          if (isNaN(dueMs)) return false;
+          const diffMs = dueMs - nowMs;
+          return diffMs > 0 && diffMs <= 24 * 60 * 60 * 1000;
+        });
+      }
+
+      function isNotifSupported() {
+        return typeof window !== 'undefined' && 'Notification' in window;
+      }
+
+      function updateNotifUI() {
+        if (!isNotifSupported()) {
+          notifLabel.textContent = 'Notifikasi N/A';
+          return;
+        }
+        const enabled = readStorage(NOTIF_KEY, false) === true;
+        if (Notification.permission === 'granted' && enabled) {
+          notifLabel.textContent = 'Notifikasi Aktif';
+          notifBtn.classList.add('border-emerald-300', 'dark:border-emerald-700', 'text-emerald-700', 'dark:text-emerald-300');
+          h1EnableNotifBtn.classList.add('hidden');
+        } else if (Notification.permission === 'denied') {
+          notifLabel.textContent = 'Notifikasi Diblokir';
+          notifBtn.classList.remove('border-emerald-300', 'dark:border-emerald-700', 'text-emerald-700', 'dark:text-emerald-300');
+          h1EnableNotifBtn.classList.remove('hidden');
+        } else {
+          notifLabel.textContent = 'Ingatkan H-1';
+          notifBtn.classList.remove('border-emerald-300', 'dark:border-emerald-700', 'text-emerald-700', 'dark:text-emerald-300');
+          h1EnableNotifBtn.classList.remove('hidden');
+        }
+      }
+
+      function sendDeviceNotification(title, body) {
+        if (!isNotifSupported() || Notification.permission !== 'granted') return false;
+        try {
+          new Notification(title, {
+            body: body,
+            tag: 'tugasku-h1-reminder'
+          });
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+
+      function checkH1Notifications(forceNotify) {
+        const h1Tasks = getH1Tasks();
+        if (h1Tasks.length === 0) {
+          h1Banner.classList.add('hidden');
+          return;
+        }
+
+        const summaryText = h1Tasks.map(t => {
+          const hrs = Math.max(1, Math.ceil((new Date(t.deadline).getTime() - Date.now()) / (1000 * 60 * 60)));
+          return `${t.name} (${hrs} jam lagi)`;
+        }).join(' • ');
+        h1BannerText.textContent = `${h1Tasks.length} tugas mendekati batas waktu: ${summaryText}`;
+        h1Banner.classList.remove('hidden');
+
+        const enabled = readStorage(NOTIF_KEY, false) === true;
+        if (!isNotifSupported() || Notification.permission !== 'granted' || !enabled) return;
+
+        const todayKey = new Date().toISOString().slice(0, 10);
+        const log = readStorage(NOTIFIED_LOG_KEY, {});
+        const toNotify = forceNotify ? h1Tasks : h1Tasks.filter(t => log[t.id] !== todayKey);
+
+        if (toNotify.length > 0) {
+          const bodyText = toNotify.map(t => {
+            const hrs = Math.max(1, Math.ceil((new Date(t.deadline).getTime() - Date.now()) / (1000 * 60 * 60)));
+            return `• ${t.name} (${t.lecturer}) — ${hrs} jam lagi`;
+          }).join('\n');
+
+          if (sendDeviceNotification(`Pengingat Deadline H-1 (${toNotify.length} Tugas)`, bodyText)) {
+            toNotify.forEach(t => { log[t.id] = todayKey; });
+            writeStorage(NOTIFIED_LOG_KEY, log);
+          }
+        }
+      }
+
+      async function handleEnableNotifications() {
+        if (!isNotifSupported()) {
+          showToast('Notifikasi device aktif saat dibuka lewat browser HTTPS (setelah di-host).', 'error');
+          return;
+        }
+        try {
+          if (Notification.permission === 'granted') {
+            const currentlyEnabled = readStorage(NOTIF_KEY, false) === true;
+            const nextState = !currentlyEnabled;
+            writeStorage(NOTIF_KEY, nextState);
+            updateNotifUI();
+            if (nextState) {
+              showToast('Notifikasi H-1 diaktifkan.');
+              const h1Tasks = getH1Tasks();
+              if (h1Tasks.length > 0) {
+                checkH1Notifications(true);
+              } else {
+                sendDeviceNotification('TugasKu: Notifikasi Aktif', 'Anda akan diingatkan otomatis jika ada tugas berjarak H-1 (≤ 24 jam).');
+              }
+            } else {
+              showToast('Notifikasi H-1 dinonaktifkan.');
+            }
+            return;
+          }
+
+          const permission = await Notification.requestPermission();
+          if (permission === 'granted') {
+            writeStorage(NOTIF_KEY, true);
+            updateNotifUI();
+            showToast('Notifikasi device berhasil diaktifkan!');
+            const h1Tasks = getH1Tasks();
+            if (h1Tasks.length > 0) {
+              checkH1Notifications(true);
+            } else {
+              sendDeviceNotification('TugasKu: Notifikasi Aktif', 'Anda akan diingatkan otomatis jika ada tugas berjarak H-1 (≤ 24 jam).');
+            }
+          } else {
+            updateNotifUI();
+            showToast('Izin notifikasi ditolak di browser Anda.', 'error');
+          }
+        } catch (err) {
+          showToast('Buka halaman langsung lewat link HTTPS untuk mengaktifkan notifikasi device.', 'error');
+        }
+      }
+
+      notifBtn.addEventListener('click', handleEnableNotifications);
+      h1EnableNotifBtn.addEventListener('click', handleEnableNotifications);
+
+      // Render Statistik & Tabel
+      function render() {
+        const total = tasks.length;
+        const doneCount = tasks.filter(t => t.done).length;
+        const pendingCount = total - doneCount;
+        const urgentCount = tasks.filter(t => !t.done && getDeadlineStatus(t).isUrgent).length;
+
+        statTotal.textContent = total;
+        statPending.textContent = pendingCount;
+        statUrgent.textContent = urgentCount;
+        statDone.textContent = doneCount;
+
+        const query = searchInput.value.trim().toLowerCase();
+        const statusFilter = filterStatus.value;
+        const order = sortOrder.value;
+
+        let filtered = tasks.filter(t => {
+          const matchesQuery =
+            t.name.toLowerCase().includes(query) ||
+            t.lecturer.toLowerCase().includes(query) ||
+            (t.description || '').toLowerCase().includes(query);
+
+          if (!matchesQuery) return false;
+          if (statusFilter === 'pending') return !t.done;
+          if (statusFilter === 'done') return t.done;
+          if (statusFilter === 'urgent') return !t.done && getDeadlineStatus(t).isUrgent;
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          const timeA = new Date(a.deadline).getTime() || 0;
+          const timeB = new Date(b.deadline).getTime() || 0;
+          return order === 'asc' ? timeA - timeB : timeB - timeA;
+        });
+
+        if (filtered.length === 0) {
+          tableBody.innerHTML = '';
+          emptyState.classList.remove('hidden');
+        } else {
+          emptyState.classList.add('hidden');
+          tableBody.innerHTML = filtered.map(task => {
+            const status = getDeadlineStatus(task);
+            const rowFade = task.done ? 'opacity-65' : '';
+            const titleStrike = task.done ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white';
+
+            return `
+              <tr class="hover:bg-sky-50/50 dark:hover:bg-slate-800/40 transition ${rowFade}">
+                <td class="py-4 pl-5 pr-3 text-center align-top">
+                  <button
+                    type="button"
+                    data-action="toggle"
+                    data-id="${escapeHtml(task.id)}"
+                    title="${task.done ? 'Tandai belum selesai' : 'Tandai selesai'}"
+                    class="mt-0.5 inline-flex h-6 w-6 items-center justify-center rounded-lg border transition ${
+                      task.done
+                        ? 'border-emerald-500 bg-emerald-500 text-white'
+                        : 'border-sky-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-transparent hover:border-sky-500'
+                    }"
+                  >
+                    <i data-lucide="check" class="h-3.5 w-3.5"></i>
+                  </button>
+                </td>
+                <td class="py-4 px-3 align-top">
+                  <div class="font-semibold ${titleStrike}">${escapeHtml(task.name)}</div>
+                  <p class="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed whitespace-pre-line">${
+                    task.description ? escapeHtml(task.description) : '<span class="italic text-slate-400">Tidak ada deskripsi</span>'
+                  }</p>
+                </td>
+                <td class="py-4 px-3 align-top">
+                  <div class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                    <i data-lucide="user" class="h-3.5 w-3.5 text-sky-500 shrink-0"></i>
+                    <span>${escapeHtml(task.lecturer)}</span>
+                  </div>
+                </td>
+                <td class="py-4 px-3 align-top">
+                  <div class="text-xs font-medium text-slate-700 dark:text-slate-200">${formatDeadline(task.deadline)}</div>
+                  <span class="mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${status.badgeClass}">
+                    ${status.label}
+                  </span>
+                </td>
+                <td class="py-4 pl-3 pr-5 text-right align-top">
+                  <div class="inline-flex items-center justify-end gap-1">
+                    <button
+                      type="button"
+                      data-action="edit"
+                      data-id="${escapeHtml(task.id)}"
+                      title="Edit tugas"
+                      class="rounded-lg p-1.5 text-slate-500 hover:bg-sky-100 hover:text-sky-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-sky-300 transition"
+                    >
+                      <i data-lucide="pencil" class="h-4 w-4"></i>
+                    </button>
+                    <button
+                      type="button"
+                      data-action="delete"
+                      data-id="${escapeHtml(task.id)}"
+                      title="Hapus tugas"
+                      class="rounded-lg p-1.5 text-slate-500 hover:bg-rose-100 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 transition"
+                    >
+                      <i data-lucide="trash-2" class="h-4 w-4"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+
+        updateNotifUI();
+        checkH1Notifications(false);
+
+        if (window.lucide) {
+          lucide.createIcons();
+        }
+      }
+
+      // Reset Form ke Mode Tambah
+      function resetForm() {
+        taskIdInput.value = '';
+        taskForm.reset();
+        formTitle.textContent = 'Tambah Tugas Baru';
+        submitBtnText.textContent = 'Simpan Tugas';
+        cancelEditBtn.classList.add('hidden');
+        cancelEditBtn.classList.remove('inline-flex');
+      }
+
+      // Submit Form (Tambah / Update)
+      taskForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const name = taskNameInput.value.trim();
+        const lecturer = lecturerNameInput.value.trim();
+        const description = taskDescInput.value.trim();
+        const deadline = taskDeadlineInput.value;
+
+        if (!name || !lecturer || !deadline) {
+          showToast('Lengkapi nama tugas, dosen, dan deadline.', 'error');
+          return;
+        }
+
+        const editId = taskIdInput.value;
+        if (editId) {
+          tasks = tasks.map(t =>
+            t.id === editId ? { ...t, name, lecturer, description, deadline } : t
+          );
+          showToast('Tugas berhasil diperbarui.');
+        } else {
+          const newTask = {
+            id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name,
+            lecturer,
+            description,
+            deadline,
+            done: false
+          };
+          tasks.push(newTask);
+          showToast('Tugas baru berhasil disimpan.');
+        }
+
+        writeStorage(STORAGE_KEY, tasks);
+        resetForm();
+        render();
+      });
+
+      cancelEditBtn.addEventListener('click', resetForm);
+
+      // Event Delegation pada Tabel
+      tableBody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const targetTask = tasks.find(t => t.id === id);
+        if (!targetTask) return;
+
+        if (action === 'toggle') {
+          targetTask.done = !targetTask.done;
+          writeStorage(STORAGE_KEY, tasks);
+          render();
+          showToast(targetTask.done ? 'Tugas ditandai selesai.' : 'Tugas dibuka kembali.');
+        } else if (action === 'edit') {
+          taskIdInput.value = targetTask.id;
+          taskNameInput.value = targetTask.name;
+          lecturerNameInput.value = targetTask.lecturer;
+          taskDescInput.value = targetTask.description || '';
+          taskDeadlineInput.value = targetTask.deadline;
+
+          formTitle.textContent = 'Edit Tugas';
+          submitBtnText.textContent = 'Perbarui Tugas';
+          cancelEditBtn.classList.remove('hidden');
+          cancelEditBtn.classList.add('inline-flex');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          taskNameInput.focus();
+        } else if (action === 'delete') {
+          pendingDeleteId = id;
+          deleteModalDesc.textContent = `Tugas "${targetTask.name}" akan dihapus permanen dari daftar.`;
+          deleteModal.classList.remove('hidden');
+          deleteModal.classList.add('flex');
+        }
+      });
+
+      // Modal Hapus
+      function closeDeleteModal() {
+        pendingDeleteId = null;
+        deleteModal.classList.add('hidden');
+        deleteModal.classList.remove('flex');
+      }
+
+      cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+      deleteModal.addEventListener('click', (e) => {
+        if (e.target === deleteModal) closeDeleteModal();
+      });
+
+      confirmDeleteBtn.addEventListener('click', () => {
+        if (pendingDeleteId) {
+          tasks = tasks.filter(t => t.id !== pendingDeleteId);
+          writeStorage(STORAGE_KEY, tasks);
+          if (taskIdInput.value === pendingDeleteId) resetForm();
+          render();
+          showToast('Tugas berhasil dihapus.');
+        }
+        closeDeleteModal();
+      });
+
+      // Pencarian, Filter & Urutkan
+      searchInput.addEventListener('input', render);
+      filterStatus.addEventListener('change', render);
+      sortOrder.addEventListener('change', render);
+
+      // Backup & Restore JSON
+      exportBtn.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(tasks, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `tugasku-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('File backup berhasil diunduh.');
+      });
+
+      importInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!Array.isArray(parsed)) throw new Error('Format tidak valid');
+            tasks = parsed.filter(item => item && item.name && item.lecturer && item.deadline);
+            writeStorage(STORAGE_KEY, tasks);
+            render();
+            showToast(`Berhasil memulihkan ${tasks.length} tugas.`);
+          } catch (err) {
+            showToast('File JSON tidak valid.', 'error');
+          }
+          importInput.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Inisialisasi Awal
+      function init() {
+        initTheme();
+        const stored = readStorage(STORAGE_KEY, null);
+        if (Array.isArray(stored)) {
+          tasks = stored;
+        } else {
+          tasks = getInitialSampleTasks();
+          writeStorage(STORAGE_KEY, tasks);
+        }
+        render();
+        if (notifInterval) clearInterval(notifInterval);
+        notifInterval = setInterval(() => {
+          render();
+        }, 15 * 60 * 1000);
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
